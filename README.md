@@ -4,7 +4,7 @@
 
 ## Objetivo
 
-API REST desenvolvida em Python com Flask para a disciplina de Programação para Web. O projeto está na etapa inicial: por enquanto, a API oferece uma rota de verificação de funcionamento; o cadastro, a consulta e a atualização de chamados com persistência serão implementados nas próximas etapas.
+API REST desenvolvida em Python com Flask para a disciplina de Programação para Web. A API permite verificar o funcionamento do serviço, cadastrar chamados e consultar todos os chamados ou um chamado pelo identificador. Os registros são mantidos somente enquanto o servidor estiver em execução.
 
 ## Sobre o projeto
 
@@ -66,13 +66,24 @@ O Flask detecta o `app.py` na pasta atual. Também é possível indicar explicit
 
 ## Usando a API
 
-Com o servidor em execução, envie pelo Postman uma requisição:
+Com o servidor em execução, a API estará disponível em `http://127.0.0.1:5000`.
+
+### Endpoints
+
+| Método | Endpoint | Descrição | Resposta |
+|---|---|---|---|
+| `GET` | `/` | Verifica se a API está em funcionamento | `200 OK` |
+| `POST` | `/chamados` | Cadastra um novo chamado | `201 Created` |
+| `GET` | `/chamados` | Lista todos os chamados cadastrados | `200 OK` |
+| `GET` | `/chamados/{id}` | Busca um chamado pelo identificador | `200 OK` ou `404 Not Found` |
+
+### Verificar a API
 
 ```http
 GET http://127.0.0.1:5000/
 ```
 
-Resposta atual:
+Resposta:
 
 ```json
 {
@@ -80,7 +91,58 @@ Resposta atual:
 }
 ```
 
-Essa rota serve apenas para confirmar que a aplicação está ativa. Ainda não existem rotas para criar, consultar ou atualizar chamados, nem armazenamento persistente; portanto, essas funcionalidades descritas no objetivo do projeto não estão implementadas nesta versão.
+### Cadastrar um chamado
+
+No Postman, crie uma requisição `POST` para `http://127.0.0.1:5000/chamados`. Na aba **Body**, selecione **raw** e o formato **JSON**, e informe:
+
+```json
+{
+  "titulo": "PDV não está abrindo",
+  "descricao": "O programa Ponto De Vendas não está abrindo",
+  "solicitante": "Ivan",
+  "prioridade": "alta"
+}
+```
+
+O Postman enviará o corpo com `Content-Type: application/json`. Clique em **Send**. A resposta esperada (`201 Created`) é:
+
+```json
+{
+  "mensagem": "Chamado criado com sucesso",
+  "chamado": {
+    "id": 1,
+    "titulo": "PDV não está abrindo",
+    "descricao": "O programa Ponto De Vendas não está abrindo",
+    "solicitante": "Ivan",
+    "prioridade": "alta",
+    "status": "aberto"
+  }
+}
+```
+
+### Consultar chamados
+
+Para listar todos os chamados, selecione o método `GET`, informe `http://127.0.0.1:5000/chamados` e clique em **Send**.
+
+```http
+GET http://127.0.0.1:5000/chamados
+```
+
+Para consultar um chamado pelo identificador, use `GET` com `http://127.0.0.1:5000/chamados/1`:
+
+```http
+GET http://127.0.0.1:5000/chamados/1
+```
+
+Se o identificador não existir, a API retorna `404 Not Found`:
+
+```json
+{
+  "mensagem": "Chamado não encontrado"
+}
+```
+
+Os chamados são armazenados temporariamente em uma lista na memória da aplicação. Ao reiniciar o servidor, os registros são apagados.
 
 ## Estrutura do projeto
 
@@ -117,4 +179,4 @@ Em `app.py`, `from flask import Flask, jsonify` importa a classe da aplicação 
 
 O decorator `@app.get("/")` associa a função `inicio()` à rota `/` para requisições HTTP **GET**. Quando um cliente acessa essa rota, a função retorna um dicionário Python com `mensagem`. O Flask converte automaticamente esse dicionário em uma resposta JSON.
 
-Uma API REST pode usar outros verbos HTTP conforme as operações: por exemplo, `POST` para criar um chamado, `GET` para consultar, e `PATCH` ou `PUT` para atualizar. Esses endpoints ainda não fazem parte da implementação atual.
+Uma API REST pode usar outros verbos HTTP conforme as operações: por exemplo, `POST` para criar um chamado e `GET` para consultar. A implementação atual permite cadastro e consulta, mas ainda não oferece atualização ou exclusão persistente de chamados.
