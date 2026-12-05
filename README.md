@@ -38,6 +38,32 @@ Para iniciar o servidor com recarga automática durante o desenvolvimento:
 uv run flask run --debug
 ```
 
+
+### Gerenciamento de dependências com uv
+
+Como o `uv` é o gerenciador de dependências do projeto, recomenda-se utilizá-lo para adicionar ou remover bibliotecas, em vez do `pip install` tradicional.
+
+**Adicionar uma dependência:**
+
+```bash
+uv add nome_da_dependencia
+```
+
+Exemplo: `uv add flask-cors`.
+
+**Remover uma dependência:**
+
+```bash
+uv remove nome_da_dependencia
+```
+
+Exemplo: `uv remove flask-cors`.
+
+Esses comandos atualizam automaticamente o `pyproject.toml` e o `uv.lock`, mantendo as dependências registradas e sincronizadas com o ambiente virtual `.venv`.
+
+**Observação:** Não é necessário ativar manualmente o ambiente virtual para utilizar os comandos do `uv`. Mantenha os arquivos `pyproject.toml` e `uv.lock` versionados no Git para que outros desenvolvedores possam reproduzir o ambiente do projeto.
+
+
 ## Instalação e execução sem uv
 
 Com Python 3.14 ou superior instalado, crie e ative um ambiente virtual e instale o projeto:
