@@ -8,12 +8,13 @@ API REST desenvolvida em Python com Flask para a disciplina de Programação par
 
 ## Sobre o projeto
 
-Uma equipe de TI recebe solicitações como “impressora sem conexão” e “computador não inicia”. Cada chamado precisa de identificação e descrição, e a equipe deve poder consultar os registros e atualizar o andamento. Esses dados devem continuar disponíveis após reiniciar o programa, e diferentes clientes devem poder usar o mesmo serviço. O serviço recebe essas operações e responde a elas; inicialmente, um cliente HTTP como o Postman será usado para interagir com a API.
+Uma equipe de TI recebe solicitações como “impressora sem conexão” e “computador não inicia”. Cada chamado tem identificação, descrição e andamento; a API permite cadastrar, consultar, atualizar e excluir esses registros. Os dados ficam somente na memória do processo e são apagados quando o servidor reinicia.
 
 ## Tecnologias
 
 - **Python 3.14 ou superior**: linguagem do projeto, conforme `pyproject.toml`.
 - **Flask**: framework que fornece as rotas HTTP e as respostas da API.
+- **Flasgger**: gera a especificação OpenAPI/Swagger a partir das descrições das rotas e disponibiliza a Swagger UI para explorar e executar as operações.
 - **uv**: gerenciador de projeto e dependências Python. Usa `pyproject.toml` para declarar dependências e `uv.lock` para registrar versões reproduzíveis. Ao contrário de manter apenas um `requirements.txt`, também pode criar e sincronizar o ambiente virtual do projeto.
 
 ## Requisitos
@@ -101,7 +102,20 @@ Com o servidor em execução, a API estará disponível em `http://127.0.0.1:500
 | `GET` | `/` | Verifica se a API está em funcionamento | `200 OK` |
 | `POST` | `/chamados` | Cadastra um novo chamado | `201 Created` |
 | `GET` | `/chamados` | Lista todos os chamados cadastrados | `200 OK` |
-| `GET` | `/chamados/{id}` | Busca um chamado pelo identificador | `200 OK` ou `404 Not Found` |
+| `GET` | `/chamados/{chamado_id}` | Busca um chamado pelo identificador | `200 OK` ou `404 Not Found` |
+| `PUT` | `/chamados/{chamado_id}` | Atualiza titulo, descricao, solicitante, status e prioridade de um chamado existente | `200 OK` ou `404 Not Found` |
+| `DELETE` | `/chamados/{chamado_id}` | Exclui um chamado existente, sem corpo na resposta | `204 No Content` ou `404 Not Found` |
+
+O parâmetro `chamado_id` é um inteiro. O `POST` recebe `titulo`, `descricao`, `solicitante` e `prioridade`; a API define `status` inicialmente como `aberto`. O `PUT` recebe os cinco campos editáveis (`titulo`, `descricao`, `solicitante`, `status` e `prioridade`), atualiza o registro existente e preserva seu ID. Para um ID inexistente, `GET`, `PUT` e `DELETE` retornam `404` com uma mensagem JSON. Uma exclusão bem-sucedida responde `204` sem conteúdo.
+
+### Documentação interativa com Flasgger
+
+O Flasgger usa os blocos YAML nas docstrings das funções de rota para descrever tags, parâmetros, corpos JSON, exemplos e respostas, e os publica como documentação interativa:
+
+- Swagger UI: <http://127.0.0.1:5000/apidocs/>
+- Especificação JSON: <http://127.0.0.1:5000/apispec_1.json>
+
+Na Swagger UI, abra a operação desejada, selecione **Try it out**, preencha o corpo e/ou o parâmetro `chamado_id` e pressione **Execute**. A interface envia a requisição ao servidor local e mostra o status e a resposta. Para testar o fluxo com dados vazios, reinicie o servidor antes de começar; os registros são voláteis e não devem ser apagados por uma recarga durante a sequência.
 
 ### Verificar a API
 
@@ -170,6 +184,37 @@ Se o identificador não existir, a API retorna `404 Not Found`:
 
 Os chamados são armazenados temporariamente em uma lista na memória da aplicação. Ao reiniciar o servidor, os registros são apagados.
 
+### Atualizar um chamado
+
+Envie `PUT` para o caminho do chamado existente. Todos os campos editáveis devem ser informados; o ID não faz parte do corpo e não é alterado.
+
+```http
+PUT http://127.0.0.1:5000/chamados/1
+Content-Type: application/json
+```
+
+```json
+{
+  "titulo": "PDV voltou a falhar",
+  "descricao": "O programa fecha ao abrir o relatório",
+  "solicitante": "Ivan",
+  "status": "em atendimento",
+  "prioridade": "alta"
+}
+```
+
+Uma atualização bem-sucedida retorna `200 OK` com a mensagem e o chamado atualizado. Se o ID não existir, retorna `404 Not Found`.
+
+### Excluir um chamado
+
+Envie `DELETE` para o caminho do chamado existente:
+
+```http
+DELETE http://127.0.0.1:5000/chamados/1
+```
+
+Uma exclusão bem-sucedida retorna `204 No Content` sem corpo. Se o ID não existir, retorna `404 Not Found` com a mensagem de erro em JSON.
+
 ## Estrutura do projeto
 
 ```text
@@ -180,6 +225,7 @@ chamados-ads/
 ├── LICENSE
 ├── pyproject.toml
 ├── README.md
+├── TESTES.md
 ├── uv.lock
 └── src/
     └── chamados_ads/
@@ -192,17 +238,18 @@ Arquivos e diretórios gerados localmente, como `.venv/`, `__pycache__/`, config
 
 - **`.gitignore`**: exclui do Git ambientes virtuais, arquivos temporários, caches e dados locais.
 - **`.python-version`**: indica a versão de Python usada pelo projeto e reconhecida pelo uv.
-- **`app.py`**: cria a aplicação Flask e define a rota HTTP inicial.
+- **`app.py`**: cria a aplicação Flask, configura o Flasgger e define as rotas documentadas de chamados.
 - **`LICENSE`**: contém os termos de licença do projeto.
 - **`pyproject.toml`**: identifica o projeto, declara a versão mínima de Python, as dependências e a configuração de empacotamento.
 - **`README.md`**: apresenta o projeto e explica instalação, execução e uso.
+- **`TESTES.md`**: registra os resultados dos testes manuais executados pela Swagger UI.
 - **`uv.lock`**: fixa as versões resolvidas das dependências para instalações consistentes; deve ser versionado junto com `pyproject.toml`.
 - **`src/chamados_ads/__init__.py`**: inicializa o pacote Python e contém o ponto de entrada de linha de comando configurado no projeto. Esse comando é separado do servidor Flask.
 
 ## Como funciona a aplicação Flask
 
-Em `app.py`, `from flask import Flask, jsonify` importa a classe da aplicação e a função auxiliar `jsonify`. `app = Flask(__name__)` cria a instância que o comando `flask run` localiza.
+Em `app.py`, `from flask import Flask, request` importa a aplicação e o acesso ao corpo da requisição. `app = Flask(__name__)` cria a instância que o comando `flask run` localiza; `Swagger(app, template=...)` registra os metadados e schemas globais. As docstrings de cada rota contêm a documentação OpenAPI lida pelo Flasgger para gerar `/apispec_1.json` e a interface `/apidocs/`.
 
 O decorator `@app.get("/")` associa a função `inicio()` à rota `/` para requisições HTTP **GET**. Quando um cliente acessa essa rota, a função retorna um dicionário Python com `mensagem`. O Flask converte automaticamente esse dicionário em uma resposta JSON.
 
-Uma API REST pode usar outros verbos HTTP conforme as operações: por exemplo, `POST` para criar um chamado e `GET` para consultar. A implementação atual permite cadastro e consulta, mas ainda não oferece atualização ou exclusão persistente de chamados.
+As rotas usam `POST` para cadastrar, `GET` para listar ou consultar, `PUT` para atualizar e `DELETE` para excluir. A aplicação mantém os dados em uma lista na memória, sem banco de dados; a atualização localiza e altera apenas o chamado informado, e a exclusão bem-sucedida não envia corpo.
