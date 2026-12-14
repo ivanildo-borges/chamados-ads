@@ -4,40 +4,54 @@
 
 ## Objetivo
 
-API REST desenvolvida em Python com Flask para a disciplina de Programação para Web. A API permite verificar o funcionamento do serviço, cadastrar chamados e consultar todos os chamados ou um chamado pelo identificador. Os registros são mantidos somente enquanto o servidor estiver em execução.
+API REST desenvolvida em Python com Flask para a disciplina de Programação para Web. A API permite verificar o funcionamento do serviço, cadastrar, consultar, atualizar e excluir chamados. Os registros são persistidos em um banco SQLite e continuam disponíveis após reiniciar o servidor.
 
 ## Sobre o projeto
 
-Uma equipe de TI recebe solicitações como “impressora sem conexão” e “computador não inicia”. Cada chamado tem identificação, descrição e andamento; a API permite cadastrar, consultar, atualizar e excluir esses registros. Os dados ficam somente na memória do processo e são apagados quando o servidor reinicia.
+Uma equipe de TI recebe solicitações como “impressora sem conexão” e “computador não inicia”. Cada chamado tem identificação, descrição, solicitante, prioridade e andamento; a API permite cadastrar, consultar, atualizar e excluir esses registros. Os dados ficam em um arquivo SQLite local.
 
 ## Tecnologias
 
 - **Python 3.14 ou superior**: linguagem do projeto, conforme `pyproject.toml`.
 - **Flask**: framework que fornece as rotas HTTP e as respostas da API.
 - **Flasgger**: gera a especificação OpenAPI/Swagger a partir das descrições das rotas e disponibiliza a Swagger UI para explorar e executar as operações.
+- **SQLite (`sqlite3`)**: banco de dados relacional embutido, usado para persistir os chamados em `instance/chamados.sqlite`. O módulo `sqlite3` faz parte da biblioteca padrão do Python.
 - **uv**: gerenciador de projeto e dependências Python. Usa `pyproject.toml` para declarar dependências e `uv.lock` para registrar versões reproduzíveis. Ao contrário de manter apenas um `requirements.txt`, também pode criar e sincronizar o ambiente virtual do projeto.
 
 ## Requisitos
 
 - Python 3.14 ou superior.
+- SQLite, acessado pelo módulo `sqlite3` incluído no Python; não requer instalação ou servidor de banco separado.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) para a instalação recomendada.
 
 ## Instalação e execução com uv
 
-No terminal, a partir da pasta do projeto:
+No terminal, a partir da pasta do projeto, instale/sincronize as dependências e inicialize o banco:
 
 ```bash
 uv sync --locked
-uv run flask run
+uv run flask --app app init_db
 ```
 
-`uv sync` instala as dependências declaradas no projeto e cria ou atualiza o ambiente virtual local (`.venv`), respeitando o arquivo de lock. `uv run` executa o Flask nesse ambiente. O servidor de desenvolvimento ficará disponível, por padrão, em `http://127.0.0.1:5000`.
-
-Para iniciar o servidor com recarga automática durante o desenvolvimento:
+O comando `init_db` cria as tabelas definidas em `schema.sql`. Ele pode ser executado novamente sem apagar os chamados existentes. Para iniciar o servidor Flask:
 
 ```bash
-uv run flask run --debug
+uv run flask --app app run
 ```
+
+O Flask exige o subcomando `run` para iniciar o servidor; sem ele, o comando retorna `Missing command`. O servidor ficará disponível em `http://127.0.0.1:5000`. Para recarga automática durante o desenvolvimento:
+
+```bash
+uv run flask --app app run --debug
+```
+
+`uv sync --locked` instala as dependências declaradas no projeto e cria ou atualiza o ambiente virtual local (`.venv`), respeitando o arquivo de lock. O `uv run` executa os comandos nesse ambiente.
+
+### Banco de dados SQLite
+
+O projeto usa o SQLite por meio do módulo `sqlite3`, que já faz parte da biblioteca padrão do Python. Não é necessário instalar ou executar um servidor de banco separado, como seria necessário com sistemas como PostgreSQL ou MySQL. O arquivo do banco é criado em `instance/chamados.sqlite`; a pasta `instance/` e o banco local não devem ser enviados ao Git.
+
+SQLite é uma alternativa simples e leve para este projeto: os dados ficam em um único arquivo local, facilitando a configuração e o desenvolvimento. Para aplicações com muitos acessos simultâneos, operação distribuída ou administração centralizada, um SGBD cliente-servidor pode ser mais adequado.
 
 
 ### Gerenciamento de dependências com uv
@@ -78,7 +92,8 @@ No PowerShell:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e .
-flask run
+flask --app app init_db
+flask --app app run
 ```
 
 No macOS ou Linux:
@@ -86,10 +101,11 @@ No macOS ou Linux:
 ```bash
 source .venv/bin/activate
 python -m pip install -e .
-flask run
+flask --app app init_db
+flask --app app run
 ```
 
-O Flask detecta o `app.py` na pasta atual. Também é possível indicar explicitamente a aplicação com `flask --app app run`. Mantenha o ambiente virtual ativado ao executar `flask run`.
+Mantenha o ambiente virtual ativado ao executar os comandos `flask`.
 
 ## Usando a API
 
@@ -115,7 +131,7 @@ O Flasgger usa os blocos YAML nas docstrings das funções de rota para descreve
 - Swagger UI: <http://127.0.0.1:5000/apidocs/>
 - Especificação JSON: <http://127.0.0.1:5000/apispec_1.json>
 
-Na Swagger UI, abra a operação desejada, selecione **Try it out**, preencha o corpo e/ou o parâmetro `chamado_id` e pressione **Execute**. A interface envia a requisição ao servidor local e mostra o status e a resposta. Para testar o fluxo com dados vazios, reinicie o servidor antes de começar; os registros são voláteis e não devem ser apagados por uma recarga durante a sequência.
+Na Swagger UI, abra a operação desejada, selecione **Try it out**, preencha o corpo e/ou o parâmetro `chamado_id` e pressione **Execute**. A interface envia a requisição ao servidor local e mostra o status e a resposta. Reiniciar o servidor não apaga os registros; para começar com um banco vazio, siga a orientação na seção [Banco de dados SQLite](#banco-de-dados-sqlite).
 
 ### Verificar a API
 
@@ -182,7 +198,7 @@ Se o identificador não existir, a API retorna `404 Not Found`:
 }
 ```
 
-Os chamados são armazenados temporariamente em uma lista na memória da aplicação. Ao reiniciar o servidor, os registros são apagados.
+Os chamados são armazenados no arquivo SQLite e permanecem disponíveis após reiniciar o servidor. Para começar com um banco vazio, remova o arquivo local `instance/chamados.sqlite` e execute novamente o comando de inicialização; não é necessário fazer isso para iniciar o servidor normalmente.
 
 ### Atualizar um chamado
 
@@ -222,14 +238,18 @@ chamados-ads/
 ├── .gitignore
 ├── .python-version
 ├── app.py
+├── db.py
 ├── LICENSE
 ├── pyproject.toml
 ├── README.md
+├── schema.sql
 ├── TESTES.md
 ├── uv.lock
-└── src/
-    └── chamados_ads/
-        └── __init__.py
+├── src/
+│   └── chamados_ads/
+│       └── __init__.py
+└── instance/
+    └── chamados.sqlite  (criado localmente; ignorado pelo Git)
 ```
 
 Arquivos e diretórios gerados localmente, como `.venv/`, `__pycache__/`, configurações privadas `.env.*` e bancos de dados locais, não devem ser versionados. O arquivo `.env.example` pode ser mantido no repositório como modelo sem segredos.
@@ -239,17 +259,18 @@ Arquivos e diretórios gerados localmente, como `.venv/`, `__pycache__/`, config
 - **`.gitignore`**: exclui do Git ambientes virtuais, arquivos temporários, caches e dados locais.
 - **`.python-version`**: indica a versão de Python usada pelo projeto e reconhecida pelo uv.
 - **`app.py`**: cria a aplicação Flask, configura o Flasgger e define as rotas documentadas de chamados.
+- **`db.py`**: configura a conexão SQLite por requisição, o fechamento da conexão e o comando de inicialização do banco.
 - **`LICENSE`**: contém os termos de licença do projeto.
+- **`schema.sql`**: contém o SQL para criar a tabela de chamados.
 - **`pyproject.toml`**: identifica o projeto, declara a versão mínima de Python, as dependências e a configuração de empacotamento.
 - **`README.md`**: apresenta o projeto e explica instalação, execução e uso.
 - **`TESTES.md`**: registra os resultados dos testes manuais executados pela Swagger UI.
 - **`uv.lock`**: fixa as versões resolvidas das dependências para instalações consistentes; deve ser versionado junto com `pyproject.toml`.
-- **`src/chamados_ads/__init__.py`**: inicializa o pacote Python e contém o ponto de entrada de linha de comando configurado no projeto. Esse comando é separado do servidor Flask.
 
 ## Como funciona a aplicação Flask
 
-Em `app.py`, `from flask import Flask, request` importa a aplicação e o acesso ao corpo da requisição. `app = Flask(__name__)` cria a instância que o comando `flask run` localiza; `Swagger(app, template=...)` registra os metadados e schemas globais. As docstrings de cada rota contêm a documentação OpenAPI lida pelo Flasgger para gerar `/apispec_1.json` e a interface `/apidocs/`.
+Em `app.py`, `app = Flask(__name__)` cria a aplicação que o comando `flask --app app` carrega; o banco é configurado em `instance/chamados.sqlite` e conectado por `db.py`. O `Swagger(app, template=...)` registra os metadados e schemas globais. As docstrings de cada rota contêm a documentação OpenAPI lida pelo Flasgger para gerar `/apispec_1.json` e a interface `/apidocs/`.
 
 O decorator `@app.get("/")` associa a função `inicio()` à rota `/` para requisições HTTP **GET**. Quando um cliente acessa essa rota, a função retorna um dicionário Python com `mensagem`. O Flask converte automaticamente esse dicionário em uma resposta JSON.
 
-As rotas usam `POST` para cadastrar, `GET` para listar ou consultar, `PUT` para atualizar e `DELETE` para excluir. A aplicação mantém os dados em uma lista na memória, sem banco de dados; a atualização localiza e altera apenas o chamado informado, e a exclusão bem-sucedida não envia corpo.
+As rotas usam `POST` para cadastrar, `GET` para listar ou consultar, `PUT` para atualizar e `DELETE` para excluir. Todas as operações trabalham com o SQLite usando consultas parametrizadas. A atualização preserva o ID e retorna o registro atualizado; a exclusão bem-sucedida responde `204` sem corpo.
